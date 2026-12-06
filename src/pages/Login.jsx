@@ -1,6 +1,11 @@
 import { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { loginUsuario, registrarUsuario } from '../services/api';
+import {
+  validarEmail,
+  validarNombreUsuario,
+  validarPassword,
+} from '../utils/validators';
 import '../styles/pages/Login.css';
 
 function Login() {
@@ -16,9 +21,24 @@ function Login() {
     e.preventDefault();
     setErrorMsg('');
 
-    if (password.length < 6) {
-      setErrorMsg('La contraseña debe tener al menos 6 caracteres.');
+    const errorEmail = validarEmail(email);
+    if (errorEmail) {
+      setErrorMsg(errorEmail);
       return;
+    }
+
+    const errorPass = validarPassword(password);
+    if (errorPass) {
+      setErrorMsg(errorPass);
+      return;
+    }
+
+    if (esRegistro) {
+      const errorNombre = validarNombreUsuario(nombre);
+      if (errorNombre) {
+        setErrorMsg(errorNombre);
+        return;
+      }
     }
 
     setCargando(true);
@@ -26,8 +46,8 @@ function Login() {
     try {
       if (esRegistro) {
         const nuevoUsuario = await registrarUsuario({
-          name: nombre || email.split('@')[0],
-          email: email.toLowerCase(),
+          name: nombre.trim(),
+          email: email.trim().toLowerCase(),
           password,
         });
 
@@ -38,7 +58,7 @@ function Login() {
         navigate('/carrito');
       } else {
         const usuarioValido = await loginUsuario({
-          email: email.toLowerCase(),
+          email: email.trim().toLowerCase(),
           password,
         });
 
@@ -84,7 +104,7 @@ function Login() {
 
         {errorMsg && <div className="login-error">{errorMsg}</div>}
 
-        <form onSubmit={handleSubmit} className="login-form">
+        <form onSubmit={handleSubmit} className="login-form" noValidate>
           {esRegistro && (
             <div className="form-group">
               <label htmlFor="user-name">Nombre de usuario:</label>
@@ -92,6 +112,7 @@ function Login() {
                 type="text"
                 id="user-name"
                 required
+                maxLength={25}
                 placeholder="Ej: ProGamer99"
                 value={nombre}
                 onChange={(e) => setNombre(e.target.value)}
@@ -118,6 +139,7 @@ function Login() {
               id="user-password"
               required
               minLength={6}
+              maxLength={50}
               placeholder="••••••••"
               value={password}
               onChange={(e) => setPassword(e.target.value)}

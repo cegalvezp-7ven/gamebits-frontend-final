@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { enviarMensajeContacto } from '../services/api';
+import { validarEmail, validarNombreContacto } from '../utils/validators';
 import '../styles/pages/Contacto.css';
 
 function Contacto() {
@@ -14,13 +15,32 @@ function Contacto() {
     e.preventDefault();
     setEnviado(false);
     setErrorMsg('');
+
+    const errorNombre = validarNombreContacto(nombre);
+    if (errorNombre) {
+      setErrorMsg(errorNombre);
+      return;
+    }
+
+    const errorEmail = validarEmail(correo);
+    if (errorEmail) {
+      setErrorMsg(errorEmail);
+      return;
+    }
+
+    const mensajeLimpio = mensaje.trim();
+    if (mensajeLimpio.length < 10 || mensajeLimpio.length > 500) {
+      setErrorMsg('El mensaje debe tener entre 10 y 500 caracteres.');
+      return;
+    }
+
     setEnviando(true);
 
     try {
       await enviarMensajeContacto({
-        nombre,
-        email: correo,
-        mensaje,
+        nombre: nombre.trim(),
+        email: correo.trim().toLowerCase(),
+        mensaje: mensajeLimpio,
       });
 
       setEnviado(true);
@@ -45,13 +65,14 @@ function Contacto() {
 
       <section className="contact-content">
         <div className="contact-card">
-          <form className="contact-form" onSubmit={handleSubmit}>
+          <form className="contact-form" onSubmit={handleSubmit} noValidate>
             <div className="form-group">
               <label htmlFor="contact-name">Nombre</label>
               <input
                 type="text"
                 id="contact-name"
                 required
+                maxLength={40}
                 placeholder="Tu nombre"
                 value={nombre}
                 onChange={(e) => setNombre(e.target.value)}
@@ -76,7 +97,8 @@ function Contacto() {
                 id="contact-message"
                 required
                 rows="4"
-                placeholder="Escribe tu consulta..."
+                maxLength={500}
+                placeholder="Escribe tu consulta (mínimo 10 caracteres)..."
                 value={mensaje}
                 onChange={(e) => setMensaje(e.target.value)}
               />
@@ -88,7 +110,7 @@ function Contacto() {
           </form>
 
           {errorMsg && (
-            <div style={{ color: '#ff6b6b', marginTop: '1rem', textAlign: 'center' }}>
+            <div style={{ color: '#ff6b6b', marginTop: '1rem', textAlign: 'center', fontWeight: 600 }}>
               {errorMsg}
             </div>
           )}
