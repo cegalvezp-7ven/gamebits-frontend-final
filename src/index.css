@@ -21,15 +21,19 @@
 }
 
 html {
-  min-width: 320px;
+  min-width: 280px;
+  max-width: 100%;
   min-height: 100%;
+  overflow-x: hidden;
   background: var(--color-background);
 }
 
 body {
-  min-width: 320px;
+  min-width: 280px;
+  max-width: 100%;
   min-height: 100vh;
   margin: 0;
+  overflow-x: hidden;
   background: var(--color-background);
 }
 
@@ -72,6 +76,8 @@ p {
 
 #root {
   min-height: 100vh;
+  max-width: 100%;
+  overflow-x: clip;
 }
 
 ::selection {
