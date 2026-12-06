@@ -13,7 +13,7 @@ function ProductDetail() {
   const [cantidad, setCantidad] = useState(1);
   const [agregado, setAgregado] = useState(false);
 
-  const placeholderImg = '/images/placeholder.jpg';
+  const placeholderImg = '/images/placeholder.jpeg';
 
   useEffect(() => {
     const cargarDetalle = async () => {

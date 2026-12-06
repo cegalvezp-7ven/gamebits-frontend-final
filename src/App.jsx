@@ -1,4 +1,5 @@
-import { Routes, Route, useLocation } from 'react-router-dom';
+import { useState, useEffect } from 'react';
+import { Routes, Route } from 'react-router-dom';
 import Navbar from './components/organisms/Navbar';
 import Footer from './components/organisms/Footer';
 
@@ -14,13 +15,24 @@ import Admin from './pages/Admin';
 import NotFound from './pages/NotFound';
 
 function App() {
-  useLocation();
+  const [usuario, setUsuario] = useState(() => {
+    const guardado = localStorage.getItem('gamebites_user');
+    return guardado ? JSON.parse(guardado) : null;
+  });
 
-  const usuarioGuardado = localStorage.getItem('gamebites_user');
-  const usuario = usuarioGuardado ? JSON.parse(usuarioGuardado) : null;
+  useEffect(() => {
+    const sincronizarUsuario = () => {
+      const guardado = localStorage.getItem('gamebites_user');
+      setUsuario(guardado ? JSON.parse(guardado) : null);
+    };
+
+    window.addEventListener('userUpdated', sincronizarUsuario);
+    return () => window.removeEventListener('userUpdated', sincronizarUsuario);
+  }, []);
+
   const esAdmin =
-    usuario?.role?.toUpperCase() === 'ADMIN' ||
-    usuario?.rol?.toUpperCase() === 'ADMIN';
+    usuario?.role?.toUpperCase().includes('ADMIN') ||
+    usuario?.rol?.toUpperCase().includes('ADMIN');
 
   return (
     <div className={`app-container ${esAdmin ? 'admin-theme' : ''}`}>

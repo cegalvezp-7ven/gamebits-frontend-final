@@ -121,7 +121,9 @@ function Navbar() {
               <Link to="/promociones" onClick={() => setMenuOpen(false)}>Promociones</Link>
               <Link to="/nosotros" onClick={() => setMenuOpen(false)}>Nosotros</Link>
               <Link to="/contacto" onClick={() => setMenuOpen(false)}>Contacto</Link>
-              {user?.role === 'admin' && (
+              
+              {(user?.role?.toUpperCase().includes('ADMIN') ||
+                user?.rol?.toUpperCase().includes('ADMIN')) && (
                 <Link
                   to="/admin?tab=ventas"
                   style={{ color: '#00f2fe', fontWeight: 'bold' }}
