@@ -7,6 +7,8 @@ import {
   getPedidos,
   getMensajesContacto,
 } from '../services/api';
+import { subirImagenImgBB } from '../services/imgbb';
+import { validarProducto } from '../utils/validators';
 import Price from '../components/atoms/Price';
 import LoadingScreen from '../components/molecules/LoadingScreen';
 import '../styles/pages/Admin.css';
@@ -21,10 +23,14 @@ function Admin() {
   const [mensajes, setMensajes] = useState([]);
   const [cargando, setCargando] = useState(true);
   const [guardando, setGuardando] = useState(false);
+  const [subiendoImg, setSubiendoImg] = useState(false);
+  const [formError, setFormError] = useState('');
 
   const [title, setTitle] = useState('');
   const [category, setCategory] = useState('');
   const [image, setImage] = useState('');
+  const [archivoImagen, setArchivoImagen] = useState(null);
+  const [previewUrl, setPreviewUrl] = useState('');
   const [price, setPrice] = useState('');
   const [type, setType] = useState('individual');
   const [description, setDescription] = useState('');
@@ -79,22 +85,60 @@ function Admin() {
 
   const totalVentas = ordenes.reduce((acc, order) => acc + order.total, 0);
 
+  const handleSeleccionarArchivo = (e) => {
+    const file = e.target.files?.[0];
+    setFormError('');
+    if (!file) {
+      setArchivoImagen(null);
+      setPreviewUrl('');
+      return;
+    }
+    setArchivoImagen(file);
+    setPreviewUrl(URL.createObjectURL(file));
+  };
+
   const handleAgregarProducto = async (e) => {
     e.preventDefault();
+    setFormError('');
+
+    const imagenReferencia = archivoImagen ? archivoImagen.name : image;
+    const errorValidacion = validarProducto({
+      name: title,
+      category,
+      image: imagenReferencia,
+      price,
+      description,
+    });
+
+    if (errorValidacion) {
+      setFormError(errorValidacion);
+      return;
+    }
+
     setGuardando(true);
 
     try {
-      const rutaImagen = image.startsWith('/images/')
-        ? image
-        : `/images/${image || 'placeholder.jpg'}`;
+      let rutaImagenFinal = '';
+
+      if (archivoImagen) {
+        setSubiendoImg(true);
+        rutaImagenFinal = await subirImagenImgBB(archivoImagen);
+        setSubiendoImg(false);
+      } else {
+        const imgLimpia = image.trim();
+        rutaImagenFinal =
+          /^https?:\/\//i.test(imgLimpia) || imgLimpia.startsWith('/images/')
+            ? imgLimpia
+            : `/images/${imgLimpia}`;
+      }
 
       const nuevoProducto = await crearProducto({
-        name: title,
-        category: category.toUpperCase(),
-        image: rutaImagen,
+        name: title.trim(),
+        category: category.trim().toUpperCase(),
+        image: rutaImagenFinal,
         price: Number(price),
         type,
-        description,
+        description: description.trim(),
       });
 
       setProductos([nuevoProducto, ...productos]);
@@ -102,13 +146,16 @@ function Admin() {
       setTitle('');
       setCategory('');
       setImage('');
+      setArchivoImagen(null);
+      setPreviewUrl('');
       setPrice('');
       setType('individual');
       setDescription('');
     } catch (err) {
       console.error(err);
-      alert(`No se pudo guardar el producto: ${err.message}`);
+      setFormError(`No se pudo guardar el producto: ${err.message}`);
     } finally {
+      setSubiendoImg(false);
       setGuardando(false);
     }
   };
@@ -204,13 +251,21 @@ function Admin() {
         {tab === 'nuevo' && (
           <div className="admin-section-card">
             <h2>Agregar Nuevo Producto / Box</h2>
-            <form className="admin-form" onSubmit={handleAgregarProducto}>
+
+            {formError && (
+              <div style={{ color: '#ff6b6b', marginBottom: '1rem', fontWeight: 600 }}>
+                {formError}
+              </div>
+            )}
+
+            <form className="admin-form" onSubmit={handleAgregarProducto} noValidate>
               <div className="form-group">
                 <label htmlFor="admin-title">Nombre:</label>
                 <input
                   type="text"
                   id="admin-title"
                   required
+                  maxLength={60}
                   placeholder="Ej: Choco-Shield XL"
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
@@ -230,16 +285,43 @@ function Admin() {
               </div>
 
               <div className="form-group">
-                <label htmlFor="admin-img">Nombre de Imagen (en /images/):</label>
+                <label htmlFor="admin-file">Subir Imagen a ImgBB (JPG, PNG, WEBP):</label>
+                <input
+                  type="file"
+                  id="admin-file"
+                  accept="image/jpeg,image/png,image/webp,image/gif"
+                  onChange={handleSeleccionarArchivo}
+                />
+              </div>
+
+              <div className="form-group">
+                <label htmlFor="admin-img">O pegar URL / archivo local:</label>
                 <input
                   type="text"
                   id="admin-img"
-                  required
-                  placeholder="Ej: shield.jpg"
-                  value={image}
+                  disabled={Boolean(archivoImagen)}
+                  placeholder="Ej: https://i.ibb.co/... o shield.jpg"
+                  value={archivoImagen ? archivoImagen.name : image}
                   onChange={(e) => setImage(e.target.value)}
                 />
               </div>
+
+              {previewUrl && (
+                <div className="form-group full-width">
+                  <label>Vista previa de la imagen a subir:</label>
+                  <img
+                    src={previewUrl}
+                    alt="Vista previa"
+                    style={{
+                      width: '120px',
+                      height: '120px',
+                      objectFit: 'cover',
+                      borderRadius: '10px',
+                      border: '1px solid #00f2fe',
+                    }}
+                  />
+                </div>
+              )}
 
               <div className="form-group">
                 <label htmlFor="admin-price">Precio ($ CLP):</label>
@@ -247,6 +329,7 @@ function Admin() {
                   type="number"
                   id="admin-price"
                   required
+                  min={500}
                   placeholder="Ej: 12990"
                   value={price}
                   onChange={(e) => setPrice(e.target.value)}
@@ -271,7 +354,8 @@ function Admin() {
                   id="admin-desc"
                   required
                   rows="3"
-                  placeholder="Descripción detallada del producto..."
+                  maxLength={500}
+                  placeholder="Descripción detallada del producto (mínimo 10 caracteres)..."
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
                 />
@@ -279,7 +363,11 @@ function Admin() {
 
               <div className="form-actions full-width">
                 <button type="submit" className="admin-submit-btn" disabled={guardando}>
-                  {guardando ? 'Guardando...' : 'Guardar Producto'}
+                  {subiendoImg
+                    ? 'Subiendo imagen a ImgBB...'
+                    : guardando
+                    ? 'Guardando en base de datos...'
+                    : 'Guardar Producto'}
                 </button>
               </div>
             </form>

@@ -1,5 +1,24 @@
 const API_URL = import.meta.env.VITE_API_URL || "https://gamebits-backend.onrender.com/api";
 
+const getAuthHeaders = (conJson = true) => {
+  const headers = {};
+  if (conJson) {
+    headers['Content-Type'] = 'application/json';
+  }
+  const usuarioGuardado = localStorage.getItem('gamebites_user');
+  if (usuarioGuardado) {
+    try {
+      const usuario = JSON.parse(usuarioGuardado);
+      if (usuario?.token) {
+        headers['Authorization'] = `Bearer ${usuario.token}`;
+      }
+    } catch {
+      // Ignorar si localStorage tiene formato inválido
+    }
+  }
+  return headers;
+};
+
 const mapProductoFrontend = (p) => ({
   id: p.id,
   name: p.nombre,
@@ -43,9 +62,12 @@ export const getProductoPorId = async (id) => {
 export const crearProducto = async (producto) => {
   const res = await fetch(`${API_URL}/productos`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: getAuthHeaders(true),
     body: JSON.stringify(mapProductoBackend(producto)),
   });
+  if (res.status === 401 || res.status === 403) {
+    throw new Error('No autorizado (403): Tu sesión expiró o no tienes rol ADMIN.');
+  }
   if (!res.ok) throw new Error('Error al crear producto');
   const data = await res.json();
   return mapProductoFrontend(data);
@@ -54,9 +76,12 @@ export const crearProducto = async (producto) => {
 export const actualizarProducto = async (id, producto) => {
   const res = await fetch(`${API_URL}/productos/${id}`, {
     method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
+    headers: getAuthHeaders(true),
     body: JSON.stringify(mapProductoBackend(producto)),
   });
+  if (res.status === 401 || res.status === 403) {
+    throw new Error('No autorizado (403): Tu sesión expiró o no tienes rol ADMIN.');
+  }
   if (!res.ok) throw new Error('Error al actualizar producto');
   const data = await res.json();
   return mapProductoFrontend(data);
@@ -65,7 +90,11 @@ export const actualizarProducto = async (id, producto) => {
 export const eliminarProducto = async (id) => {
   const res = await fetch(`${API_URL}/productos/${id}`, {
     method: 'DELETE',
+    headers: getAuthHeaders(false),
   });
+  if (res.status === 401 || res.status === 403) {
+    throw new Error('No autorizado (403): Tu sesión expiró o no tienes rol ADMIN.');
+  }
   if (!res.ok) throw new Error('Error al eliminar producto');
 };
 
@@ -85,6 +114,7 @@ export const loginUsuario = async ({ email, password }) => {
     name: u.nombre,
     email: u.email,
     role: (u.rol || 'CLIENTE').toLowerCase() === 'admin' ? 'admin' : 'client',
+    token: u.token,
   };
 };
 
@@ -109,13 +139,14 @@ export const registrarUsuario = async ({ name, email, password }) => {
     name: u.nombre,
     email: u.email,
     role: (u.rol || 'CLIENTE').toLowerCase() === 'admin' ? 'admin' : 'client',
+    token: u.token,
   };
 };
 
 export const crearPedido = async (pedido) => {
   const res = await fetch(`${API_URL}/pedidos`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: getAuthHeaders(true),
     body: JSON.stringify(pedido),
   });
   if (!res.ok) {
@@ -126,7 +157,9 @@ export const crearPedido = async (pedido) => {
 };
 
 export const getPedidos = async () => {
-  const res = await fetch(`${API_URL}/pedidos`);
+  const res = await fetch(`${API_URL}/pedidos`, {
+    headers: getAuthHeaders(false),
+  });
   if (!res.ok) throw new Error('Error al obtener pedidos');
   return res.json();
 };
@@ -142,7 +175,9 @@ export const enviarMensajeContacto = async (mensaje) => {
 };
 
 export const getMensajesContacto = async () => {
-  const res = await fetch(`${API_URL}/contacto`);
+  const res = await fetch(`${API_URL}/contacto`, {
+    headers: getAuthHeaders(false),
+  });
   if (!res.ok) throw new Error('Error al obtener mensajes');
   return res.json();
 };
